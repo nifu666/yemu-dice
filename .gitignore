@@ -1,0 +1,29 @@
+# Rooms contain private chat, rolls, credentials and character sheets.
+/data/
+*.sqlite*
+*.db
+*.db-*
+*.log
+.env*
+*.pem
+*.key
+.npmrc
+__pycache__/
+*.py[cod]
+.venv/
+node_modules
+.build/
+*.tsbuildinfo
+*.zip
+*.bundle
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+# Local exports. Only source JSON files are tracked.
+*.json
+!package.json
+!package-lock.json
+!web/tsconfig.json
+*.txt
+!THIRD_PARTY_NOTICES.txt
