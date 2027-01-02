@@ -61,6 +61,84 @@ class RoomTest(unittest.TestCase):
     def join(self, name):
         return self.call("join", code=self.kp["code"], name=name)
 
+    # Added room features
+    def test_board_and_audio_source(self):
+        args=dict(mode='pen',pts=[2,3,50,1000],color='#dd0033',width=3)
+        self.call('ink',self.a,**args)
+        self.call('ink',self.kp,**args)
+        self.call('ink',self.a,mode='undo')
+        lines=self.call('poll',self.b)['stage']['ink']
+        self.assertEqual([l['by'] for l in lines],[self.kp['me']])
+        self.call('ink',self.b,403,mode='clear')
+        self.call('ink',self.kp,mode='clear')
+        self.call('ink',self.a,409,**args)
+        self.call('marker',self.b,rev=0,uid=self.b['me'],x=1,y=500)
+        self.call('broadcast',self.b,403,pcm='QUJD')
+        self.call('broadcast',self.b)
+        self.call('broadcast',self.kp,pcm='QUJD',mic=True)
+        self.assertEqual(self.call('voice',self.b,cursor=0)['frames'],[])
+        self.assertEqual(self.call('broadcast',self.b,cursor=0)['frames'][0]['pcm'],'QUJD')
+
+    def test_combat(self):
+        def turn(mode,rev,user=None,status=200,**kw):
+            return self.call('combat',user or self.kp,status,mode=mode,rev=rev,**kw).get('stage',{}).get('fight')
+        stats=dict(hp=10,max=10,atk=55,dodge=30,armor=0,die=3)
+        turn('add',0,name='NPC',dex=35,**stats)
+        turn('add',1,name='调查员',dex=60,owner=self.a['me'],**stats)
+        f=turn('start',2)
+        self.assertEqual(f['units'][0]['name'],'调查员')
+        target=f['units'][1]['id']
+        turn('attack',3,self.b,403,target=target,defense='atk')
+        turn('attack',3,self.a,target=target,defense='dodge')
+        turn('attack',4,self.a,400,target=target,defense='atk')
+        self.assertEqual(turn('next',4)['turn'],1)
+        self.assertEqual(turn('adjust',5,target=target,damage=5)['units'][1]['state'],'重伤')
+        self.assertEqual(turn('adjust',6,target=target,damage=5)['units'][1]['state'],'濒死')
+        self.assertEqual(turn('next',7)['round'],2)
+        self.assertEqual(turn('end',8)['units'],[])
+        self.assertEqual(self.call('history',self.b)['rows'][-1]['kind'],'战斗')
+
+    def test_checks_and_journal(self):
+        grade=APP["grade"]
+        self.assertEqual([grade(x,60) for x in (1,12,30,60,61,96,100)],
+            ['大成功','极难成功','困难成功','成功','失败','失败','大失败'])
+        self.assertEqual(grade(96,49),'大失败')
+        c=self.call("saveCard",self.a,data=dict(name="林夏",skills=[dict(label="侦查",value=60)]))["cards"][0]
+        args=dict(uid=c['uid'],stamp=c['stamp'],group='skills',check='侦查',action='check0001')
+        self.call('roll',self.b,403,**args)
+        self.call('hiddenRoll',self.a,403,**args)
+        r=self.call('roll',self.a,sides=5,**args)['rolls'][0]
+        self.assertEqual(r['sides'],100)
+        self.assertIn(grade(r['total'],60),r['what'])
+        self.call('hiddenRoll',self.kp,**args)
+        self.call('chat',self.a,target=self.kp['me'],text='秘密',action='private001')
+        self.call('chat',self.b,target='all',text='你好',action='meeting01')
+        self.call('note',self.a,403,text='禁止')
+        self.call('note',self.kp,text='开门')
+        log=self.call('history',self.b)['rows']
+        self.assertEqual([r['kind'] for r in log],['公开骰','公聊','剧情'])
+        self.assertNotIn('秘密',str(log))
+
+    def test_stage_and_voice(self):
+        self.call('stage',self.a,403,kind='map',data='')
+        stage=self.call('stage',self.kp,kind='map',data='data:image/jpeg;base64,/9j/')['stage']
+        args=dict(x=100,y=500,uid=self.a['me'],rev=stage['map'])
+        self.call('marker',self.b,403,**args)
+        self.call('marker',self.a,**args)
+        self.assertEqual(self.call('poll',self.b)['stage']['pieces'][self.a['me']],[100,500])
+        self.call('stage',self.kp,kind='music',data='data:audio/mpeg;base64,SUQz')
+        self.call('stage',self.kp,kind='play',play=True)
+        self.assertTrue(self.call('poll',self.a)['stage']['playing'])
+        self.call('voice',self.b)
+        self.call('voice',self.a,pcm='QUJD',mic=True)
+        self.assertEqual(self.call('voice',self.b,cursor=0)['frames'][0]['pcm'],'QUJD')
+        self.assertEqual(self.call('voice',self.kp)['frames'],[])
+        self.call('voice',self.a,off=True)
+        self.assertEqual(self.call('voice',self.b,cursor=0)['frames'],[])
+        self.call('close',self.kp)
+        self.assertEqual(self.rooms.db.execute('SELECT count(*) FROM media').fetchone()[0],0)
+        self.assertFalse(self.rooms.audio)
+
     def test_single_file(self):
         isolated = self.db.parent / "standalone"
         isolated.mkdir()
