@@ -15,7 +15,7 @@ def build():
         "index.html": (ROOT / "assets/index.html").read_bytes(),
         "app.js": (ROOT / ".build/app.js").read_bytes(),
         "app.css": b"\n".join(read("web/" + name + ".css").encode("utf-8")
-                             for name in ("globals", "roster", "cards")),
+                             for name in ("globals", "roster", "cards", "nocturne")),
         "favicon.svg": (ROOT / "assets/favicon.svg").read_bytes(),
         "dice.webp": (ROOT / "assets/dice.webp").read_bytes(),
     }
