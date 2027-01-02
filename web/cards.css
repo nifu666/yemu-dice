@@ -58,3 +58,28 @@ dialog.rc-dialog{font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",
 .rc-dialog .rc-adjust button{min-width:26px;padding:0}
 .rc-dialog .rc-facts>div>div{gap:6px}
 }
+
+.night .studio{padding:14px 18px;margin:16px 0;min-width:0}
+.studio [hidden]{display:none!important}
+.studio .tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+.studio>.tools:first-child{margin:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.night .studio button,.studio select,.studio input:not([type=range]){padding:8px 12px;background:#f5f6ef;border:1px solid #d2dfd6;border-radius:10px;justify-content:center;font:inherit;max-width:100%;cursor:pointer}
+.night .studio button:is(:hover,[aria-expanded=true],[aria-pressed=true]){background:#155649;color:white}
+.studio>div:not(:first-child){padding-top:12px}
+.studio .tools input:not([type=range]){flex:1;min-width:150px}
+.studio canvas,.studio .board{width:100%;max-width:920px;display:block;margin:12px auto;cursor:crosshair}
+.studio canvas{touch-action:none}
+.studio .board{position:relative}
+.board img{display:block;width:100%}
+.studio .board span{position:absolute;transform:translate(-50%,-50%);border:2px solid #ffdf9b;background:#18473e;color:white;padding:2px 6px;border-radius:20px;max-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.studio .ledger{max-height:45vh;overflow:auto;white-space:pre-wrap}
+.studio .ledger p{padding:10px;border-bottom:1px solid #deded2}
+.studio strong{color:#a03429}
+.studio b{color:#8b4a24}
+@media(max-width:620px){.night .studio{padding:10px}.studio>.tools:first-child{gap:4px}.night .studio>.tools:first-child button{flex-direction:column;font-size:13px;padding:6px 0;gap:2px}}
+.studio>.tools:first-child{grid-template-columns:repeat(7,minmax(0,1fr))}
+.night .studio details{border-bottom:1px solid #dce1da;padding:12px 0}
+.night .studio summary{cursor:pointer;color:#155649}
+.night .studio details p{margin:8px 0;max-width:60em}
+.night .studio input[type=color]{padding:2px;width:44px;min-width:44px;flex:none}
+@media(max-width:800px){.studio>.tools:first-child{grid-template-columns:repeat(4,minmax(0,1fr))}}

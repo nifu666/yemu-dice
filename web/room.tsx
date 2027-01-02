@@ -1,4 +1,6 @@
 'use client';
+import {Sky} from './sky';
+import {Studio} from './studio';
 
 import { useState, useRef, useEffect, FormEvent } from 'react';
 import { BookOpen, KeyRound, Users, Copy, Check, Dices, LockKeyhole, LockOpen, LogOut, ScrollText, UserRound, DoorOpen, Download, X, ChevronDown, RotateCw, UserMinus, Link2, Clock3, Crown } from 'lucide-react';
@@ -56,7 +58,7 @@ class Failure extends Error {
 }
 async function api(base: string, fields: Record<string, unknown>) {
   const c = new AbortController(),
-    t = setTimeout(() => c.abort(), 10000);
+    t = setTimeout(() => c.abort(), ['stage','media'].includes(String(fields.op)) ? 90000 : 10000);
   try {
     const res = await fetch(base + '/api/table', {
       method: 'POST',
@@ -72,7 +74,7 @@ async function api(base: string, fields: Record<string, unknown>) {
       error?: string;
     };
     if (!res.ok || obj.error) throw new Failure(res.status, obj.error || '暂时无法连接。');
-    if (!obj.closed && !obj.me) throw Error();
+    if (!obj.closed && !obj.me && !['voice','media','history','broadcast'].includes(String(fields.op))) throw Error();
     return obj;
   } catch (e) {
     if (e instanceof Failure) throw e;
@@ -365,8 +367,9 @@ export function Room({
     }
   }
   const errors = <>{err && <div className="problem" role="alert">{err}</div>}{!persisted && <div className="problem">浏览器未能保存身份，刷新后可能无法恢复。</div>}</>;
-  return <div className="night">
- <div className="top"><div className="width line"><div className="brand"><img alt="" src={logo} />夜幕手记<span>实时骰房 · 角色卡</span></div>
+  return <div className={'night '+(ticket?'atTable':'atGate')}>
+ <Sky/>
+ <div className="top"><div className="width line"><div className="brand"><img alt="" src={logo} />夜幕手记<span>YEMU DICE</span></div>
  <div className="actions">{room && <button className={'connect ' + (online ? '' : 'off')} onClick={() => retry.current()} title="立即刷新"><i />{online ? '已连接' : '重连中'}</button>}
  <button className="manual" onClick={() => show(true)} aria-label="使用说明"><BookOpen /><span>使用说明</span></button>
  {hide && <button onClick={hide} aria-label="收起骰房"><X /></button>}</div></div></div>
@@ -378,7 +381,7 @@ export function Room({
         }} />
   <div className="side">
   <div className="cap"><i />夜幕手记<i /></div>
-  <h1>实时骰房</h1>
+  <h1>{join?'加入骰房':'创建骰房'}</h1>
   <div className="switch">{['创建房间', '加入房间'].map((v, i) => <button key={v} aria-pressed={i === 1 === join} onClick={() => {
               switchMode(i === 1);
               warn('');
@@ -393,12 +396,12 @@ export function Room({
   {base && <a href={base + (join ? '/#pl' : '/')} rel="noreferrer" target="_blank">打开独立骰房网页</a>}
  </div></div></div> : !room ? <div className="waiting width"><h2>{ticket.label}</h2><p>正在恢复房间…</p>
  <div className="actions"><button className="btn" onClick={() => retry.current()}>重试</button><button className="btn" onClick={() => exit('', false)}>返回大厅</button></div></div> : <div className="width stage">
-  <div className="line heading"><div><h1>{room.label}</h1><div className="code"><button title="复制邀请码" onClick={() => copy(room.code, '已复制邀请码')}>邀请码 <b>{room.code.slice(0, 5)}-{room.code.slice(5)}</b><Copy /></button><span>{me?.kp ? 'KP' : 'PL'} · {ticket.name}</span></div></div>
+  <div className="line heading"><div><div className="folio">✦　{room.people.filter(x=>x.online).length} / {room.people.length} 在线　·　{room.seq} 次公开掷骰</div><h1>{room.label}</h1><div className="code"><button title="复制邀请码" onClick={() => copy(room.code, '已复制邀请码')}>邀请码 <b>{room.code.slice(0, 5)}-{room.code.slice(5)}</b><Copy /></button><span>{me?.kp ? 'KP' : 'PL'} · {ticket.name}</span></div></div>
   <div className="actions"><Invite key={room.code} base={base} code={room.code} copy={copy} />
   <button className="btn" onClick={() => prompt(me?.kp ? {
             op: 'close',
             title: '结束房间？',
-            desc: '本房的角色卡、道具、聊天和骰点都会删除。请先在「管理全队」中导出角色卡，并导出需要的骰点。'
+            desc: '本房的角色卡、道具、聊天和骰点都会删除。请先在「管理全队」中导出角色卡，并在「记录」导出公开日志，另存暗骰。'
           } : {
             op: 'leave',
             title: '退出房间？',
@@ -406,6 +409,7 @@ export function Room({
           })}><LogOut />{me?.kp ? '结束房间' : '退出房间'}</button></div></div>
   {fallback && <label>请手动复制<input readOnly value={fallback} onFocus={e => e.target.select()} /></label>}
   {errors}
+  <Studio key={room.me} room={room} online={online} action={cardAction} request={(op,params)=>api(base,{...params,op,code:ticket.code,token:ticket.token})}/>
   <Chat key={room.code + room.me + "talk"} room={room} jump={jump} online={online} action={cardAction} />
   <Cards key={room.code + room.me} room={room} action={cardAction} online={online} />
   <div className="grid">
@@ -419,7 +423,7 @@ export function Room({
                 warn('');
               }
             }}>{v ? <><LockKeyhole />暗骰</> : <><Users />公开</>}</button>)}</div>}
-   <div className="preset">{[100, 20, 12, 10, 8, 6, 4, 3].map(x => <button key={x} aria-pressed={+sides === x} onClick={() => d(String(x))}>D{x}</button>)}</div>
+   <div className="preset">{[100, 20, 12, 10, 8, 6, 4, 3].map(x => <button key={x} aria-pressed={+sides === x} onClick={() => d(String(x))}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d={x===4?'M12 2 2 21H22ZM12 2v13L2 21M12 15l10 6':x===6||x===3?'M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10':x===8||x===10?'M12 1 2 12l10 11 10-11ZM2 12h20L12 5 2 12l10 7 10-7':'M12 1 2 6v12l10 5 10-5V6ZM12 1 5 15h14ZM2 6l3 9 7 8 7-8 3-9-10 3Z'}/></svg>D{x}</button>)}</div>
    <form onSubmit={roll}>
    <div className="nums"><label>数量<input type="number" value={count} onChange={e => n(e.target.value)} required min={1} max={30} /></label>
    <label>面数<input type="number" value={sides} onChange={e => d(e.target.value)} required min={2} max={10000} /></label>

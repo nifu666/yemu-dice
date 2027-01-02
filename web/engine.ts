@@ -34,6 +34,7 @@ export type Msg = {
   text: string;
 };
 export type View = {
+  stage:{fight?:import('./table').Fight,ink?:import('./table').Ink[],epoch?:number,time:number,map:number,music:number,start:number,pos:number,playing:boolean,pieces?:Record<string,number[]>}; journalRev:number;
   chatRev?: number;
   threads?: Record<string, Msg[]>;
   hiddenSeq?: number;

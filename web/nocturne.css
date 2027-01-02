@@ -1,0 +1,109 @@
+/* Night landscape and warm reading surfaces. */
+.night{--paper:#fffcf3;--edge:#dfd5bd;--green:#105449;--muted:#616b61;--gold:#efcb87;background:#082c2a;position:relative;isolation:isolate}
+.night .sky{position:fixed;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
+.atTable:before{content:"";position:fixed;inset:0;background:linear-gradient(#051c2261,#051c220d 65%,#061f2233);pointer-events:none;z-index:-1}
+.night .top{background:#031c20a8;border-bottom:1px solid #f3d3a438}
+.night .top>.line{height:64px}
+.night .brand span{font:600 11px Georgia,serif;letter-spacing:.27em;color:var(--gold)}
+.night .top .manual,.night .connect{border:1px solid #f7dfad42;border-radius:50px;padding:6px 14px;font-size:14px}
+.night .hostnote{background:#092927d9;color:#f5dfb6;font-size:13px;border-bottom:1px solid #edc77e26}
+.night .hostnote a,.night .hostnote summary{color:#ffda8e}
+.night .waiting{color:#fff2ce}
+.night .lobby{padding:32px 0;min-height:calc(100dvh - 68px)}
+.night .hostnote+.lobby{min-height:calc(100dvh - 114px)}
+.night .book{max-width:984px;border:1px solid #ffe5a4;border-radius:18px;box-shadow:0 0 0 5px #112f2ec4,0 0 0 6px #d5ad664a,0 32px 85px #0009}
+.night .poster{position:relative;background-size:cover;box-shadow:inset -14px 0 35px #653c1c30}
+.night .poster:before{content:"";position:absolute;inset:13px;border:1px solid #704b2773;outline:1px solid #ba884e88;outline-offset:4px;border-radius:5px}
+.night .poster:after{content:"✦";position:absolute;left:50%;top:13px;transform:translate(-50%,-50%);color:#785121;font:25px Georgia}
+.night .side{padding:clamp(28px,3.1vw,48px);background:radial-gradient(ellipse at top,#fffcf5,#fcf4e2);box-shadow:inset 8px 0 20px #79502b0d}
+.night .cap{letter-spacing:.28em}
+.night .side h1{color:#133f38;font-size:36px;margin:10px 0 20px}
+.night .switch,.night .rollMode{background:#eee7d6;border:1px solid #e5dac1}
+.night .switch button[aria-pressed=true],.night .preset button[aria-pressed=true]{background:#114e43;color:#ffe3ab;border-color:#114e43;box-shadow:0 2px 5px #12281922}
+.night .field,.night .pad input{border-color:#d7cdb8;background:#fffdf7}
+.night .field:focus-within,.night .pad input:focus{border-color:#ae783b;box-shadow:0 0 0 3px #ca903326}
+.night button{transition:background-color .16s,color .16s,box-shadow .16s,transform .16s}
+.night button:focus-visible,.night summary:focus-visible{outline:3px solid #bf832d;outline-offset:2px}
+.night button:not(:disabled):active{transform:translateY(1px)}
+.night .entry .primary,.night .pad:not(.secret) .primary,.night .talkLaunch{background:linear-gradient(115deg,#176255,#093932);color:#ffeac2;border:1px solid #99703b;box-shadow:inset 0 0 0 3px #105045,inset 0 0 0 4px #edcc8645,0 4px 12px #072b2421}
+.night .entry .primary:hover,.night .pad .primary:hover,.night .talkLaunch:hover{filter:brightness(1.15)}
+.night .heading{color:#fff4dc;margin-bottom:19px}
+.night .heading h1{letter-spacing:.06em;line-height:1.35}
+.night .heading>div:first-child{min-width:0;max-width:100%}
+.night .folio{font-size:13px;color:#e7c895;letter-spacing:.06em;margin-bottom:6px}
+.night .code,.night .code button,.night .code button:hover{color:#d7e8db}
+.night .code b{color:#ffe0a4;letter-spacing:.15em}
+.night .code span{border-color:#edcc8666}
+.night .heading>.actions>.btn{background:#0b302fcc;color:#ffeacd;border-color:#e5ce9970;font-size:15px}
+.night .heading>.actions>.btn:first-child{background:#f1d197;color:#183a31;border-color:#ffdfa6;font-weight:650}
+.night .heading>.actions>.btn:hover{box-shadow:0 0 0 2px #efcf9590}
+.night .panel,.night .cardStrip{box-shadow:0 9px 24px #00171330;border-radius:14px}
+.night .studio.panel{padding:0 18px;background:var(--paper);border-color:#ceaf76}
+.night .studio[data-tool="-1"]{background:#092d2c;color:#ffefd1}
+.night .studio[data-tool="-1"] small{color:#dedfca}
+.night .studio[data-tool="-1"] strong{color:#ffbfa8}
+.night .studio[data-tool="-1"] .tools:not(.dock) button{color:#174639}
+.night .studio>.tools.dock{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin:0 -18px;gap:4px;padding:7px;border-radius:13px;background:linear-gradient(95deg,#092c2d,#15483e);box-shadow:inset 0 0 0 3px #f0be5e0f}
+.night .studio:not([data-tool="-1"])>.tools.dock{border-radius:13px 13px 0 0}
+.night .studio>.tools.dock button{font-size:15px;color:#fff3dc;gap:9px;min-height:44px;background:none;border:1px solid transparent;padding:8px 0;border-radius:8px}
+.night .dock button svg{color:#eac084}
+.night .studio>.tools.dock button:hover{background:#ffffff14}
+.night .studio>.tools.dock button:is([aria-expanded=true],[aria-pressed=true]){background:#f8deab;color:#123b33;font-weight:700;border-color:#ffebc7}
+.night .dock button:is([aria-expanded=true],[aria-pressed=true]) svg{color:#795029}
+.night .studio>div:not(.dock):not([hidden]){padding:18px 0}
+.night .studio>div:not(.dock)>.tools:first-child{margin-top:0}
+.night .studio button.hotMic[aria-pressed=true],.night .studio[data-tool="-1"] .tools button.hotMic[aria-pressed=true]{background:#932e32;color:white;border-color:#ffbaa6}
+.night .studio button.hotMic[aria-pressed=true]:before{content:"";width:9px;height:9px;border-radius:50%;background:#fff1d1}
+.night .studio .fighter,.night .studio .turnNow{padding:12px;border-radius:9px;background:#f2ecdb;font-size:14px}
+.night .studio .turnNow{background:#113f38;color:#ffedce;border-left:5px solid #d3a363}
+.night .studio .turnNow b{color:#ffda93}
+.night .studio [role=status]{background:#f8e6c4;color:#653d19;padding:12px;border-radius:8px}
+.night .studio details summary:after{content:"＋";margin-left:auto;color:#8b6833}
+.night .studio details[open] summary:after{content:"−"}
+.night .cardStrip{background:linear-gradient(115deg,#f8efd9,#fffdf7);border-color:#ddc591}
+.night .pad:not(.secret),.night .members{background:linear-gradient(#fbf3e0,var(--paper) 100px)}
+.night .panel h2,.night .members summary{font-family:var(--serif);letter-spacing:.04em}
+.night .panel:not(.secret) h2 svg,.night .members summary svg{color:#976122}
+.night .preset button{background:#fffdf7;border-color:#dbd0b7;gap:5px;font-size:15px}
+.night .preset button:hover{border-color:#997038}
+.night .preset button svg{width:17px;height:17px}
+.night .secret .preset button[aria-pressed=true]{background:#574364;color:white}
+.night .feed>.line{z-index:1}
+.night .feed.secret>.line{background:#fffcff}
+.night .feed .number{border-radius:10px;min-height:70px;background:#f1ecdf;color:#385448}
+.night .feed article:first-child .number{box-shadow:inset 0 0 0 3px #0001,inset 0 0 0 4px #f4ce8866}
+.night .feed article:first-child .number b{font-size:31px}
+.night .feed .empty img{box-shadow:0 0 0 5px #fff9e9,0 0 0 6px #c49e60,0 8px 26px #99601f24;margin-top:12px}
+.night .talkBox{border-color:#cda964}
+@media(min-width:741px){.night .stage{padding-top:24px}.night .heading h1{font-size:31px}}
+@media(max-width:840px){
+ .night .studio>.tools.dock{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .night .studio>.tools.dock button{font-size:14px;gap:5px;flex-direction:row}
+ .night .studio.panel{padding:0 12px}
+ .night .studio>.tools.dock{margin:0 -12px}
+}
+@media(max-width:740px){
+ .night .lobby{padding:24px 0 34px;width:90%}
+ .night .side{padding:20px}
+ .night .side h1{font-size:26px;margin:0 0 14px}
+ .night .poster{height:clamp(124px,34vw,180px);background-size:100% auto}
+ .night .poster:before{inset:8px}
+ .night .poster:after{display:none}
+ .night .hostnote{font-size:12px}
+ .night .heading>.actions>.btn{font-size:14px}
+ .night .top .manual,.night .connect{padding:5px 9px;font-size:13px}
+ .night .heading>.actions{gap:6px}
+ .night .preset button{font-size:14px;gap:3px}
+ .night .preset button svg{width:15px}
+ .night .studio>.tools.dock button svg{width:16px}
+}
+@media(max-width:370px){.night .studio>.tools.dock button{gap:2px;font-size:13px}.night .brand span,.night .preset button svg{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ .night .feed article:first-child .number,.night .studio>div:not(.dock):not([hidden]){animation:arrive .24s ease-out}
+ @keyframes arrive{from{transform:translateY(4px);opacity:.55}to{transform:translateY(0);opacity:1}}
+}
+.night .studio[data-tool="-1"] .tools:not(.dock) button:hover{color:#fff4dc}
+.night .studio[data-tool="-1"] .tools select{color:#173b32}
+.night .studio[data-tool="-1"] .tools button.hotMic[aria-pressed=true]:hover{background:#742126}
+.night .studio[data-tool="-1"]>small{display:block;padding:0 0 12px}
+.night .heading .code button:focus-visible{outline-color:#ffda93}
