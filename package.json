@@ -1,6 +1,6 @@
 {
   "name": "yemu-dice",
-  "version": "1.0.0",
+  "version": "1.2.0-beta.2",
   "private": true,
   "description": "夜幕手记 · 中文多人跑团骰房",
   "license": "MIT",
@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit -p web/tsconfig.json",
     "bundle": "esbuild web/client.tsx --bundle --jsx=automatic --platform=browser --minify --charset=utf8 --legal-comments=inline --outfile=.build/app.js",
     "build": "npm run typecheck && npm run bundle && python scripts/build.py",
-    "test": "python tests/run.py && esbuild web/chat.tsx --jsx=automatic --platform=node --format=cjs --outfile=.build/chat.cjs && node tests/chat.cjs"
+    "test": "python tests/run.py && esbuild web/chat.tsx --jsx=automatic --platform=node --format=cjs --outfile=.build/chat.cjs && node tests/chat.cjs && esbuild web/studio.tsx --bundle --packages=external --jsx=automatic --platform=node --format=cjs --outfile=.build/studio.cjs && node tests/studio.cjs"
   },
   "dependencies": {
     "lucide-react": "1.31.0",

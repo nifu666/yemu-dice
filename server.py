@@ -147,11 +147,155 @@ def unassign(t,member):
             row.update(owner='',editable=False,stamp=t['cardRev'],changedAt=CLOCK(),by='系统')
 
 
+def draw_board(stage,me,p):
+    if p.get('map',0)!=stage.get('map',0) or p.get('epoch',0)!=stage.get('epoch',0):
+        return error('地图已更换，请重新落笔',409)
+    lines=stage.setdefault('ink',[])
+    mode=p.get('mode')
+    if mode=='clear':
+        if not me['kp']: return error('仅 KP 可以清空',403)
+        stage['ink']=[]
+        stage['epoch']=stage.get('epoch',0)+1
+    elif mode=='undo':
+        for i in range(len(lines)-1,-1,-1):
+            if lines[i]['by']==me['id']:
+                lines.pop(i)
+                break
+    elif mode=='pen':
+        pts=p.get('pts')
+        color=p.get('color')
+        if (not isinstance(pts,list) or not 2<=len(pts)<=320 or len(pts)%2
+            or not all(type(n) is int and 0<=n<=1000 for n in pts)
+            or not isinstance(color,str) or not re.fullmatch('#[0-9a-fA-F]{6}',color)
+            or p.get('width') not in (3,7,14)):
+            return error('笔迹格式错误')
+        if len(lines)>=350:return error('白板已满，请撤销或请 KP 清空')
+        lines.append(dict(by=me['id'],pts=pts,width=p['width'],color=color))
+    else:return error('未知画笔')
+
+def combat(t,me,p,now):
+    stage=t.setdefault('stage',{})
+    fight=stage.setdefault('fight',dict(units=[],turn=0,round=0,rev=0))
+    if p.get('rev')!=fight['rev']:return error('战况已变化，请核对再行动',409)
+    units=fight['units']
+    mode=p.get('mode')
+    if not me['kp'] and mode!='attack':return error('仅 KP 可管理战斗',403)
+    def valid(n,low,high):return type(n) is int and low<=n<=high
+    def roll(n):return secrets.randbelow(n)+1
+    def rank(n,v):return ['大失败','失败','成功','困难成功','极难成功','大成功'].index(grade(n,v))
+    def hurt(unit,n):
+        old=unit['hp']
+        unit['hp']=min(unit['max'],max(0,old-n))
+        if n>=unit['max']:unit['state']='死亡'
+        elif unit['state']!='死亡':
+            if n*2>=unit['max']:unit['major']=True
+            unit['state']=('重伤' if unit.get('major') else '正常') if unit['hp'] else ('濒死' if unit.get('major') else '昏迷')
+        return f"{unit['name']} HP {old} → {unit['hp']} · {unit['state']}"
+    target=next((u for u in units if u['id']==p.get('target')),None)
+    if mode=='add' and not fight['round']:
+        name=clean(p.get('name'),24)
+        if not name or len(units)>=40 or any(u['name']==name for u in units):return error('名称重复、为空或人数已满')
+        if not all(valid(p.get(k),0,999) for k in ('dex','atk','dodge','armor')) or not valid(p.get('max'),1,999) or not valid(p.get('hp'),0,p['max']) or not valid(p.get('die'),2,100):
+            return error('请检查战斗数值')
+        owner=p.get('owner','')
+        if owner and not any(m['id']==owner for m in t['people']):return error('成员已离开')
+        u={k:p[k] for k in ('dex','atk','dodge','armor','hp','max','die')}
+        u.update(id=str(uuid.uuid4()),owner=owner or '',name=name,state='正常' if u['hp'] else '昏迷')
+        units.append(u)
+        units.sort(key=lambda x:(-x['dex'],-x['atk']))
+        text=name+' 加入战斗'
+    elif mode=='remove' and target and not fight['round']:
+        units.remove(target)
+        text=target['name']+' 离开战斗'
+    elif mode=='adjust' and target and valid(p.get('damage'),-999,999):
+        text=hurt(target,p['damage'])
+    elif mode=='end':
+        fight.update(units=[],round=0,turn=0)
+        text='结束战斗'
+    elif mode in ('start','next') and units and (mode=='start')==(fight['round']==0):
+        for i in range(len(units)):
+            if not fight['round']:fight['round']=1
+            else:
+                fight['turn']=(fight['turn']+1)%len(units)
+                if not fight['turn']:fight['round']+=1
+            if units[fight['turn']]['hp']:break
+        else:return error('无人可以行动')
+        fight['acted']=False
+        text=f"第 {fight['round']} 轮 · {units[fight['turn']]['name']} 行动"
+    elif mode=='attack' and target and fight['round']:
+        a=units[fight['turn']]
+        if not me['kp'] and a['owner']!=me['id']:return error('未轮到你的角色',403)
+        if fight.get('acted') or a is target or not a['hp'] or not target['hp']:return error('请检查行动和目标')
+        defense=p.get('defense')
+        if defense not in ('dodge','atk'):return error('请选择防御')
+        x,y=roll(100),roll(100)
+        ax,dy=rank(x,a['atk']),rank(y,target[defense])
+        counter=defense=='atk'
+        label='反击' if counter else '闪避'
+        text=f"{a['name']} 攻击 {x} {grade(x,a['atk'])} · {target['name']} {label} {y} {grade(y,target[defense])}"
+        pair=None
+        if ax>=2 and (ax>dy or (counter and ax==dy)):pair=(a,target)
+        elif counter and dy>=2 and dy>ax:pair=(target,a)
+        if pair:
+            src,dst=pair
+            dmg=src['die'] if src is a and ax>=4 else roll(src['die'])
+            text+=f" · 伤害 {dmg} − 护甲 {dst['armor']} · "+hurt(dst,max(0,dmg-dst['armor']))
+        else:text+=' · 未命中'
+        fight['acted']=True
+    else:return error('战斗阶段或目标不符')
+    fight['last']=text
+    fight['rev']+=1
+    journal(t,now,'战斗',me['name'],text)
+
+def grade(n, target):
+    if n == 1: return '大成功'
+    if n == 100 or (target < 50 and n >= 96): return '大失败'
+    if n <= target // 5: return '极难成功'
+    if n <= target // 2: return '困难成功'
+    if n <= target: return '成功'
+    return '失败'
+
+def journal(t, now, kind, who, text):
+    t['journalRev']=t.get('journalRev',0)+1
+    rows=t.setdefault('journal',[])
+    rows.append(dict(at=now,kind=kind,who=who,text=text))
+    del rows[:-2000]
+
+def voice_exchange(bus, me, p, now):
+    # Only short-lived audio in RAM. A new listener starts at the live edge.
+    uid=me['id']
+    peers=bus['peers']
+    frames=bus['frames']
+    for key in list(peers):
+        if now-peers[key][0]>4000:
+            del peers[key]
+    frames[:]=[f for f in frames if now-f['at']<1400 and f['by'] in peers]
+    if p.get('off'):
+        peers.pop(uid,None)
+        frames[:]=[f for f in frames if f['by']!=uid]
+        return 200,dict(frames=[],peers=[])
+    cursor=p.get('cursor')
+    if uid not in peers or type(cursor)!=int or cursor>bus['seq']:
+        cursor=bus['seq']
+    raw=p.get('pcm','')
+    if not isinstance(raw,str) or len(raw)%4 or len(raw)>24000 or not re.fullmatch('[A-Za-z0-9+/]*={0,2}',raw):
+        return error('语音格式错误')
+    if raw:
+        if now-peers.get(uid,(0,False,0))[2]<90:
+            return error('语音过快',429)
+        bus['seq']+=1
+        frames.append(dict(at=now,by=uid,id=bus['seq'],pcm=raw))
+    peers[uid]=(now,bool(p.get('mic')),now if raw else peers.get(uid,(0,False,0))[2])
+    return 200,dict(cursor=bus['seq'],frames=[f for f in frames if f['id']>cursor and f['by']!=uid],
+                    peers=[dict(id=k,mic=v[1]) for k,v in peers.items()])
+
 def view(t,code,expires,version,me,seq=-1,ticket=False,card_rev=None,cursors=None):
     ts=CLOCK()
     people=[dict(id=m['id'],name=m['name'],kp=m['kp'],online=ts-m['seen']<65000) for m in t['people']]
     out=dict(code=code,label=t['label'],expires=expires,version=version,seq=t['seq'],
              locked=t['locked'],me=me['id'],people=people)
+    out['stage']=dict(t.get('stage',{}),time=ts)
+    out['journalRev']=t.get('journalRev',0)
     out['cardRev']=t.get('cardRev',0)
     if out['cardRev']!=card_rev:
         out['cards']=[x for x in t.get('cards',[]) if me['kp'] or x['owner']==me['id']]
@@ -173,15 +317,21 @@ def view(t,code,expires,version,me,seq=-1,ticket=False,card_rev=None,cursors=Non
 class Rooms:
     def __init__(self,file):
         self.lock=threading.Lock()
+        self.audio={}
         self.db=sqlite3.connect(file,check_same_thread=False,timeout=4)
         self.db.executescript("""PRAGMA journal_mode=WAL;
          CREATE TABLE IF NOT EXISTS dice_rooms(code TEXT PRIMARY KEY, expires INTEGER NOT NULL,
              version INTEGER NOT NULL, state TEXT NOT NULL);
+         CREATE TABLE IF NOT EXISTS media(code TEXT, kind TEXT, content TEXT, PRIMARY KEY(code,kind));
+         CREATE TRIGGER IF NOT EXISTS purge_media AFTER DELETE ON dice_rooms BEGIN
+           DELETE FROM media WHERE code=OLD.code;
+         END;
          CREATE INDEX IF NOT EXISTS room_ttl ON dice_rooms(expires);""")
         self.cleanup()
     def cleanup(self):
         with self.lock, self.db:
             self.db.execute('DELETE FROM dice_rooms WHERE expires<=?',(CLOCK(),))
+            self.audio={k:b for k,b in self.audio.items() if b['expires']>CLOCK()}
             self.last_cleanup=CLOCK()
     def run(self,p):
         if not isinstance(p,dict) or not isinstance(p.get('op'),str):
@@ -235,6 +385,66 @@ class Rooms:
             t['people'].append(me)
         elif not me:
             return error('你已不在此房间，请重新加入。',401)
+        elif op=='ink':
+            problem=draw_board(t.setdefault('stage',{}),me,p)
+            if problem:return problem
+        elif op=='combat':
+            problem=combat(t,me,p,now)
+            if problem:return problem
+        elif op in ('voice','broadcast'):
+            live=op=='broadcast'
+            if live and not me['kp'] and p.get('pcm'):return error('仅 KP 能分享音源',403)
+            bus=self.audio.setdefault(code+(':music' if live else ''),dict(peers={},frames=[],seq=0,expires=expires))
+            return voice_exchange(bus,me,p,now)
+        elif op=='history':
+            return 200,dict(rows=t.get('journal',[]))
+        elif op=='media':
+            kind=p.get('kind')
+            if kind not in ('map','music'): return error('类型无效')
+            row=sql('SELECT content FROM media WHERE code=? AND kind=?',(code,kind)).fetchone()
+            return 200,dict(data=row[0] if row else '')
+        elif op in ('stage','marker','note'):
+            stage=t.setdefault('stage',{})
+            if op=='marker':
+                uid=p.get('uid')
+                if uid!=me['id'] and not me['kp']: return error('只能移动自己的棋子',403)
+                if not any(m['id']==uid for m in t['people']): return error('成员已离开')
+                if p.get('rev')!=stage.get('map',0): return error('地图已更新，请重试')
+                xy=[p.get('x'),p.get('y')]
+                if not all(type(v) is int and 0<=v<=10000 for v in xy): return error('坐标无效')
+                stage.setdefault('pieces',{})[uid]=xy
+            elif not me['kp']:
+                return error('仅 KP 可以操作',403)
+            elif op=='note':
+                body=clean(p.get('text'),500)
+                if not body: return error('请填写剧情')
+                journal(t,now,'剧情',me['name'],body)
+            else:
+                kind=p.get('kind')
+                if kind in ('map','music'):
+                    data=p.get('data')
+                    prefix='data:image/jpeg;base64,' if kind=='map' else 'data:audio/mpeg;base64,'
+                    if not isinstance(data,str) or len(data)>(3000000 if kind=='map' else 14000000):
+                        return error('文件过大')
+                    if data:
+                        if not data.startswith(prefix): return error('媒体格式错误')
+                        try: blob=base64.b64decode(data[len(prefix):],validate=True)
+                        except ValueError: return error('内容无效')
+                        if not blob.startswith(b'\xff\xd8' if kind=='map' else (b'ID3',b'\xff')): return error('文件格式无效')
+                        sql('INSERT OR REPLACE INTO media VALUES(?,?,?)',(code,kind,data))
+                    else:
+                        sql('DELETE FROM media WHERE code=? AND kind=?',(code,kind))
+                    stage[kind]=version+1 if data else 0
+                    if kind=='map':
+                        if not p.get('keep') or not data:
+                            stage.update(pieces={},ink=[],epoch=stage.get('epoch',0)+1)
+                        journal(t,now,'场景',me['name'],'更新地图' if data else '收起地图')
+                    else:
+                        stage.update(playing=False,pos=0,start=now)
+                elif kind=='play' and stage.get('music'):
+                    pos=stage.get('pos',0)+(now-stage['start'] if stage.get('playing') else 0)
+                    stage.update(playing=p.get('play') is True,start=now,pos=0 if p.get('reset') else pos)
+                else: return error('请先上传素材')
         elif op=='poll':
             if now-me['seen']<25000:
                 return view(t,code,expires,version,me,seq,card_rev=p.get('cardRev'),cursors=p)
@@ -265,6 +475,7 @@ class Rooms:
             me['sentAt']=now
             messages.append(dict(by=me['id'],who=me['name'],kp=me['kp'],at=now,text=body,
                                  action=action,id=messages[-1]['id']+1 if messages else 1))
+            if key=='all': journal(t,now,'公聊',me['name'],body)
             del messages[:-(200 if key=='all' else 80)]
             for member in t['people']:
                 if key=='all' or member['kp'] or member['id']==key:
@@ -276,6 +487,16 @@ class Rooms:
             records=t.setdefault('hiddenRolls' if hidden else 'rolls',[])
             counter='hiddenSeq' if hidden else 'seq'
             count,sides,mod,action=(p.get(k) for k in ('count','sides','mod','action'))
+            field=None
+            if 'check' in p:
+                card=next((c for c in t.get('cards',[]) if c['uid']==p.get('uid') and (me['kp'] or c['owner']==me['id'])),None)
+                if not card: return error('无权使用此卡',403)
+                if card['stamp']!=p.get('stamp'): return error('角色卡已更新，请重试',409)
+                group=p.get('group')
+                if group not in ('skills','attrs','tracks'): return error('检定类别无效')
+                field=next((v for v in card['data'][group] if v['label']==p['check']),None)
+                if not field or field['value']<0: return error('检定值无效')
+                count,sides,mod=1,100,0
             if (not all(type(n) is int for n in (count,sides,mod)) or not 1<=count<=30
                 or not 2<=sides<=10000 or not -999<=mod<=999 or not isinstance(action,str)
                 or not re.fullmatch(r'[a-zA-Z0-9_-]{8,90}',action)):
@@ -289,6 +510,11 @@ class Rooms:
             t[counter]=t.get(counter,0)+1
             records.insert(0,dict(action=action,by=me['id'],id=t[counter],at=now,who=me['name'],kp=me['kp'],
                    what=clean(p.get('what'),48),values=values,sides=sides,mod=mod,total=sum(values)+mod))
+            r=records[0]
+            if field:
+                r['what']=f"{card['data']['name']} · {field['label']} / {field['value']} · {grade(values[0],field['value'])}"
+            if not hidden:
+                journal(t,now,'公开骰',me['name'],f"{r['what']} {count}D{sides}{mod:+d} {values} = {r['total']}")
             del records[200:]
         elif op=='leave':
             if me['kp']:
@@ -301,6 +527,8 @@ class Rooms:
             if op=='close':
                 if not sql('DELETE FROM dice_rooms WHERE code=? AND version=?',(code,version)).rowcount:
                     return error('房间繁忙，请重试。',503)
+                self.audio.pop(code,None)
+                self.audio.pop(code+':music',None)
                 return 200,dict(closed=True)
             if op=='remove':
                 if any(not m['kp'] and m['id']==p.get('member') for m in t['people']):
@@ -310,6 +538,11 @@ class Rooms:
                 t['locked']=p.get('locked') is True
         else:
             return error('未知操作。')
+        if op in ('leave','remove'):
+            gone=me['id'] if op=='leave' else p.get('member')
+            if isinstance(gone,str):
+                t.get('stage',{}).get('pieces',{}).pop(gone,None)
+                self.audio.get(code,{}).get('peers',{}).pop(gone,None)
         me['seen']=now
         if not sql('UPDATE dice_rooms SET version=version+1,state=? WHERE code=? AND version=?',
                    (json.dumps(t,ensure_ascii=False),code,version)).rowcount:
@@ -335,7 +568,7 @@ class DiceHandler(BaseHTTPRequestHandler):
                   ('127.0.0.1:'+str(self.server.server_port),'localhost:'+str(self.server.server_port)))
         # Only the local host page can test the HTTPS tunnel entered by its user.
         extra=' https:' if local_ui else ''
-        self.send_header('Content-Security-Policy',f"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'{extra}; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+        self.send_header('Content-Security-Policy',f"default-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'{extra}; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
         if api:
             self.send_header('Access-Control-Allow-Origin','*')
             self.send_header('Access-Control-Allow-Methods','GET, POST, OPTIONS')
@@ -362,13 +595,13 @@ class DiceHandler(BaseHTTPRequestHandler):
             size=int(self.headers.get('Content-Length','-1'))
             if self.headers.get('Transfer-Encoding') or len(self.headers.get_all('Content-Length',[]))!=1 or size<1:
                 result=error('缺少请求长度。',411)
-            elif size>524288:
+            elif size>14100000:
                 result=error('请求过长。',413)
             else:
                 data=self.rfile.read(size).decode('utf-8')
                 fields=json.loads(data)
-                large=isinstance(fields,dict) and fields.get('op')=='saveCard'
-                result=error('请求过长。',413) if len(data)>(524288 if large else 4000) else self.server.rooms.run(fields)
+                large=isinstance(fields,dict) and fields.get('op') in ('saveCard','voice','stage')
+                result=error('请求过长。',413) if len(data)>((14100000 if fields['op']=='stage' else 524288) if large else 4000) else self.server.rooms.run(fields)
         except (ValueError,RecursionError,UnicodeError):
             result=error('请求格式有误。')
         except sqlite3.Error:
@@ -385,6 +618,13 @@ class DiceServer(ThreadingHTTPServer):
         self.probe=json.dumps({'instance':secrets.token_hex(16)}).encode('ascii')
         self.available=threading.BoundedSemaphore(64)
         super().__init__(('127.0.0.1',port),DiceHandler)
+    def service_actions(self):
+        with self.rooms.lock:
+            now=CLOCK()
+            for code,bus in list(self.rooms.audio.items()):
+                bus['frames'][:]=[f for f in bus['frames'] if now-f['at']<1400]
+                if now>=bus['expires'] or all(now-v[0]>4000 for v in bus['peers'].values()):
+                    del self.rooms.audio[code]
     def server_bind(self):
         if os.name=='nt' and hasattr(socket,'SO_EXCLUSIVEADDRUSE'):
             self.socket.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
@@ -462,7 +702,7 @@ def main():
             url=f'http://127.0.0.1:{port}/'
             if port!=8080:
                 print(f'8080 端口不可用，已自动改用 {port}。')
-            print('夜幕手记已启动（聊天与暗骰版）。请保持此窗口开启，电脑不要休眠。')
+            print('夜幕手记已启动（1.2.0 Beta 2）。请保持此窗口开启，电脑不要休眠。')
             print('本机检查网址',url)
             print('本机网址仅供自己使用，不能发给异地玩家。请勿重复启动程序。')
             print('cpolar 管理页 http://127.0.0.1:9200/')
